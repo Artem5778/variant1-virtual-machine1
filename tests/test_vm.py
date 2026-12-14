@@ -8,6 +8,7 @@ from src.isa import (
 )
 from src.assembler import parse_source, assemble
 from src.memory import Stack, UnifiedMemory
+from src.interpreter import VirtualMachine, parse_range
 
 
 class TestInstructionSet(unittest.TestCase):
@@ -135,23 +136,18 @@ class TestStack(unittest.TestCase):
         self.assertTrue(stack.is_empty())
 
     def test_pop_empty_stack(self):
-        stack = Stack()
-
         with self.assertRaises(RuntimeError):
-            stack.pop()
+            Stack().pop()
 
     def test_peek_empty_stack(self):
-        stack = Stack()
-
         with self.assertRaises(RuntimeError):
-            stack.peek()
+            Stack().peek()
 
 
 class TestUnifiedMemory(unittest.TestCase):
 
     def test_write_and_read(self):
         memory = UnifiedMemory()
-
         memory.write(100, 25)
 
         self.assertEqual(memory.read(100), 25)
@@ -168,19 +164,85 @@ class TestUnifiedMemory(unittest.TestCase):
             memory.read(100)
 
     def test_negative_address(self):
-        memory = UnifiedMemory()
-
         with self.assertRaises(IndexError):
-            memory.read(-1)
+            UnifiedMemory().read(-1)
 
     def test_load_program(self):
         memory = UnifiedMemory()
-
         memory.load_program([10, 20, 30])
 
         self.assertEqual(memory.read(0), 10)
         self.assertEqual(memory.read(1), 20)
         self.assertEqual(memory.read(2), 30)
+
+
+class TestInterpreter(unittest.TestCase):
+
+    def create_vm(self, source):
+        records = parse_source(source)
+        code = assemble(records)
+
+        vm = VirtualMachine()
+        vm.load_program(code)
+        vm.run()
+
+        return vm
+
+    def test_push_instruction(self):
+        vm = self.create_vm("PUSH 25")
+
+        self.assertEqual(vm.stack.pop(), 25)
+
+    def test_store_instruction(self):
+        source = "PUSH 50\nPUSH 100\nSTORE 0"
+        vm = self.create_vm(source)
+
+        self.assertEqual(vm.memory.read(100), 50)
+
+    def test_load_instruction(self):
+        source = (
+            "PUSH 50\n"
+            "PUSH 100\n"
+            "STORE 0\n"
+            "PUSH 100\n"
+            "LOAD 0"
+        )
+        vm = self.create_vm(source)
+
+        self.assertEqual(vm.stack.pop(), 50)
+
+    def test_eq_instruction(self):
+        source = (
+            "PUSH 90\n"
+            "PUSH 90\n"
+            "STORE 0\n"
+            "PUSH 90\n"
+            "EQ 90"
+        )
+        vm = self.create_vm(source)
+
+        self.assertEqual(vm.stack.pop(), 1)
+
+    def test_eq_not_equal(self):
+        source = (
+            "PUSH 90\n"
+            "PUSH 90\n"
+            "STORE 0\n"
+            "PUSH 12\n"
+            "EQ 90"
+        )
+        vm = self.create_vm(source)
+
+        self.assertEqual(vm.stack.pop(), 0)
+
+    def test_parse_range(self):
+        self.assertEqual(parse_range("10:20"), (10, 20))
+
+    def test_invalid_program_size(self):
+        vm = VirtualMachine()
+
+        with self.assertRaises(ValueError):
+            vm.load_program(b"\x01\x02")
 
 
 if __name__ == "__main__":
