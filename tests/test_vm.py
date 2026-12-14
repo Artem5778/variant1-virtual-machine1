@@ -7,6 +7,7 @@ from src.isa import (
     decode_instruction,
 )
 from src.assembler import parse_source, assemble
+from src.memory import Stack, UnifiedMemory
 
 
 class TestInstructionSet(unittest.TestCase):
@@ -67,26 +68,20 @@ class TestInstructionSet(unittest.TestCase):
 class TestAssembler(unittest.TestCase):
 
     def test_parse_source(self):
-        source = "PUSH 10\nLOAD 20"
-
-        records = parse_source(source)
+        records = parse_source("PUSH 10\nLOAD 20")
 
         self.assertEqual(len(records), 2)
         self.assertEqual(records[0]["mnemonic"], "PUSH")
         self.assertEqual(records[0]["B"], 10)
 
     def test_parse_comments(self):
-        source = "PUSH 10 ; comment"
-
-        records = parse_source(source)
+        records = parse_source("PUSH 10 ; comment")
 
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["B"], 10)
 
     def test_parse_empty_lines(self):
-        source = "\nPUSH 10\n\n"
-
-        records = parse_source(source)
+        records = parse_source("\nPUSH 10\n\n")
 
         self.assertEqual(len(records), 1)
 
@@ -115,6 +110,77 @@ class TestAssembler(unittest.TestCase):
             assemble(records),
             bytes.fromhex("4C DD 01 00")
         )
+
+
+class TestStack(unittest.TestCase):
+
+    def test_push_and_pop(self):
+        stack = Stack()
+        stack.push(10)
+        stack.push(20)
+
+        self.assertEqual(stack.pop(), 20)
+        self.assertEqual(stack.pop(), 10)
+
+    def test_peek(self):
+        stack = Stack()
+        stack.push(15)
+
+        self.assertEqual(stack.peek(), 15)
+        self.assertEqual(len(stack), 1)
+
+    def test_empty_stack(self):
+        stack = Stack()
+
+        self.assertTrue(stack.is_empty())
+
+    def test_pop_empty_stack(self):
+        stack = Stack()
+
+        with self.assertRaises(RuntimeError):
+            stack.pop()
+
+    def test_peek_empty_stack(self):
+        stack = Stack()
+
+        with self.assertRaises(RuntimeError):
+            stack.peek()
+
+
+class TestUnifiedMemory(unittest.TestCase):
+
+    def test_write_and_read(self):
+        memory = UnifiedMemory()
+
+        memory.write(100, 25)
+
+        self.assertEqual(memory.read(100), 25)
+
+    def test_empty_cell(self):
+        memory = UnifiedMemory()
+
+        self.assertEqual(memory.read(100), 0)
+
+    def test_invalid_address(self):
+        memory = UnifiedMemory(size=100)
+
+        with self.assertRaises(IndexError):
+            memory.read(100)
+
+    def test_negative_address(self):
+        memory = UnifiedMemory()
+
+        with self.assertRaises(IndexError):
+            memory.read(-1)
+
+    def test_load_program(self):
+        memory = UnifiedMemory()
+
+        memory.load_program([10, 20, 30])
+
+        self.assertEqual(memory.read(0), 10)
+        self.assertEqual(memory.read(1), 20)
+        self.assertEqual(memory.read(2), 30)
 
 
 if __name__ == "__main__":
