@@ -245,5 +245,123 @@ class TestInterpreter(unittest.TestCase):
             vm.load_program(b"\x01\x02")
 
 
+class TestExamplePrograms(unittest.TestCase):
+
+    def execute_program(self, source):
+        records = parse_source(source)
+        code = assemble(records)
+
+        vm = VirtualMachine()
+        vm.load_program(code)
+        vm.run()
+
+        return vm
+
+    def test_copy_array(self):
+        source = (
+            "PUSH 11\n"
+            "PUSH 100\n"
+            "STORE 0\n"
+            "PUSH 22\n"
+            "PUSH 101\n"
+            "STORE 0\n"
+            "PUSH 33\n"
+            "PUSH 102\n"
+            "STORE 0\n"
+            "PUSH 44\n"
+            "PUSH 103\n"
+            "STORE 0\n"
+            "PUSH 55\n"
+            "PUSH 104\n"
+            "STORE 0\n"
+            "PUSH 100\n"
+            "LOAD 0\n"
+            "PUSH 200\n"
+            "STORE 0\n"
+            "PUSH 101\n"
+            "LOAD 0\n"
+            "PUSH 201\n"
+            "STORE 0\n"
+            "PUSH 102\n"
+            "LOAD 0\n"
+            "PUSH 202\n"
+            "STORE 0\n"
+            "PUSH 103\n"
+            "LOAD 0\n"
+            "PUSH 203\n"
+            "STORE 0\n"
+            "PUSH 104\n"
+            "LOAD 0\n"
+            "PUSH 204\n"
+            "STORE 0"
+        )
+
+        vm = self.execute_program(source)
+
+        expected = [11, 22, 33, 44, 55]
+
+        for offset, value in enumerate(expected):
+            self.assertEqual(
+                vm.memory.read(200 + offset),
+                value
+            )
+
+    def test_vector_comparison(self):
+        source = (
+            "PUSH 90\n"
+            "PUSH 100\n"
+            "STORE 0\n"
+            "PUSH 12\n"
+            "PUSH 101\n"
+            "STORE 0\n"
+            "PUSH 90\n"
+            "PUSH 102\n"
+            "STORE 0\n"
+            "PUSH 45\n"
+            "PUSH 103\n"
+            "STORE 0\n"
+            "PUSH 90\n"
+            "PUSH 104\n"
+            "STORE 0\n"
+            "PUSH 90\n"
+            "PUSH 90\n"
+            "STORE 0\n"
+            "PUSH 100\n"
+            "LOAD 0\n"
+            "EQ 90\n"
+            "PUSH 200\n"
+            "STORE 0\n"
+            "PUSH 101\n"
+            "LOAD 0\n"
+            "EQ 90\n"
+            "PUSH 201\n"
+            "STORE 0\n"
+            "PUSH 102\n"
+            "LOAD 0\n"
+            "EQ 90\n"
+            "PUSH 202\n"
+            "STORE 0\n"
+            "PUSH 103\n"
+            "LOAD 0\n"
+            "EQ 90\n"
+            "PUSH 203\n"
+            "STORE 0\n"
+            "PUSH 104\n"
+            "LOAD 0\n"
+            "EQ 90\n"
+            "PUSH 204\n"
+            "STORE 0"
+        )
+
+        vm = self.execute_program(source)
+
+        expected = [1, 0, 1, 0, 1]
+
+        for offset, value in enumerate(expected):
+            self.assertEqual(
+                vm.memory.read(200 + offset),
+                value
+            )
+
 if __name__ == "__main__":
     unittest.main()
